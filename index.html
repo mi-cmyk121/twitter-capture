@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zero-Cost Tweet Capturer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+</head>
+<body class="bg-gray-100 p-10">
+    <div class="max-w-xl mx-auto">
+        <div class="bg-white p-6 rounded-lg shadow-md mb-6">
+            <input id="tweetUrl" type="text" placeholder="https://x.com/user/status/123..." class="w-full p-2 border rounded">
+            <button onclick="fetchTweet()" class="mt-4 w-full bg-blue-500 text-white py-2 rounded hover:bg-blue-600">データを取得</button>
+        </div>
+
+        <div id="capture-area" class="bg-white p-8 rounded-xl border border-gray-200 w-[500px] mx-auto hidden">
+            <div class="flex items-center mb-4">
+                <img id="user-icon" src="" class="w-12 h-12 rounded-full mr-3">
+                <div>
+                    <div id="user-name" class="font-bold text-lg"></div>
+                    <div id="user-screen-name" class="text-gray-500 text-sm"></div>
+                </div>
+            </div>
+
+            <div id="tweet-text" class="text-xl leading-relaxed mb-4 whitespace-pre-wrap"></div>
+
+            <div id="media-container" class="mb-4 rounded-xl overflow-hidden border border-gray-100"></div>
+
+            <div class="border-t pt-3 text-gray-500 text-sm">
+                <span id="tweet-date"></span>
+                <div class="mt-2 flex space-x-4 border-t pt-3">
+                    <span><strong id="repost-count" class="text-black">0</strong> リポスト</span>
+                    <span><strong id="like-count" class="text-black">0</strong> いいね</span>
+                </div>
+            </div>
+        </div>
+
+        <button id="download-btn" onclick="saveImage()" class="hidden mt-6 w-full bg-green-500 text-white py-2 rounded hover:bg-green-600">画像として保存</button>
+    </div>
+
+    <script>
+        async function fetchTweet() {
+            const urlInput = document.getElementById('tweetUrl').value;
+            // fxtwitterのAPIを利用（公式API不要・無料）
+            const apiUrl = urlInput.replace(/(x|twitter)\.com/, 'api.fxtwitter.com');
+
+            try {
+                const response = await fetch(apiUrl);
+                const data = await response.json();
+                const tweet = data.tweet;
+
+                // データの流し込み
+                document.getElementById('user-name').innerText = tweet.author.name;
+                document.getElementById('user-screen-name').innerText = `@${tweet.author.screen_name}`;
+                document.getElementById('user-icon').src = tweet.author.avatar_url;
+                document.getElementById('tweet-text').innerText = tweet.text;
+                document.getElementById('tweet-date').innerText = tweet.created_at;
+                document.getElementById('repost-count').innerText = tweet.retweets;
+                document.getElementById('like-count').innerText = tweet.likes;
+
+                // メディア（写真）の処理
+                const mediaContainer = document.getElementById('media-container');
+                mediaContainer.innerHTML = '';
+                if (tweet.media && tweet.media.all) {
+                    tweet.media.all.forEach(m => {
+                        if (m.type === 'photo') {
+                            const img = document.createElement('img');
+                            img.src = m.url;
+                            img.className = "w-full h-auto mb-1";
+                            mediaContainer.appendChild(img);
+                        }
+                    });
+                }
+
+                document.getElementById('capture-area').classList.remove('hidden');
+                document.getElementById('download-btn').classList.remove('hidden');
+            } catch (e) {
+                alert('取得に失敗しました。URLを確認してください。');
+            }
+        }
+
+        function saveImage() {
+            html2canvas(document.querySelector("#capture-area"), { useCORS: true }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'tweet-capture.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+    </script>
+</body>
+</html>
